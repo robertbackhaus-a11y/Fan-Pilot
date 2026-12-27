@@ -67,6 +67,7 @@ Type: dirifempty; Name: "{app}"
 [Code]
 const
   UninstallKey = 'Software\Microsoft\Windows\CurrentVersion\Uninstall\{#AppGuid}_is1';
+  PawnIoKey = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO';
   SYNCHRONIZE = $00100000;
   EVENT_MODIFY_STATE = $0002;
   DACL_SECURITY_INFORMATION = $0004;
@@ -262,11 +263,9 @@ end;
 
 { Installierte PawnIO-Version; dieselben Registry-Orte wie LibreHardwareMonitor }
 function PawnIoVersion: String;
-const
-  Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO';
 begin
-  if not RegQueryStringValue(HKLM64, Key, 'DisplayVersion', Result) then
-    if not RegQueryStringValue(HKLM32, Key, 'DisplayVersion', Result) then
+  if not RegQueryStringValue(HKLM64, PawnIoKey, 'DisplayVersion', Result) then
+    if not RegQueryStringValue(HKLM32, PawnIoKey, 'DisplayVersion', Result) then
       Result := '';
 end;
 
