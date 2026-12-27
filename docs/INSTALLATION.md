@@ -15,8 +15,12 @@ Schritte wie `install.cmd` (siehe unten):
   dessen Rechte einschränkt.
 - „Mit Windows starten“ ist abwählbar.
 
-Der PawnIO-Treiber (<https://pawnio.eu>) wird nicht mitinstalliert. Die Konfiguration bleibt
-unberührt.
+- Fehlt der PawnIO-Treiber oder ist er älter als Version 2.0, installiert das Setup die
+  mitgelieferte offizielle Version 2.2.0. Eine vorhandene Version bleibt unberührt.
+
+Die Konfiguration bleibt unberührt. Bei der Deinstallation von LüfterPilot bleibt PawnIO
+installiert, weil auch andere Programme den Treiber nutzen. `install.cmd` installiert PawnIO
+nicht mit, dafür gibt es <https://pawnio.eu>.
 
 ## Installieren und aktualisieren mit install.cmd
 

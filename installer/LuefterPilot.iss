@@ -3,6 +3,10 @@
 #ifndef AppVersion
   #error AppVersion fehlt, bitte über release.cmd bauen
 #endif
+; Offizieller, unveränderter PawnIO-Installer; release.ps1 lädt ihn und prüft die Prüfsumme.
+#ifndef PawnIoSetup
+  #error PawnIoSetup fehlt, bitte über release.cmd bauen
+#endif
 #define AppGuid "{7B0E3C52-5D0B-4E0B-9C1D-3E5B0C6A1F48}"
 
 [Setup]
@@ -49,6 +53,10 @@ Source: "..\publish\LuefterPilot.exe"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\publish\*.dll"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\LICENSE"; DestDir: "{app}"; Flags: ignoreversion
 Source: "..\NOTICE"; DestDir: "{app}"; Flags: ignoreversion
+Source: "pawnio\COPYING.txt"; DestDir: "{app}"; DestName: "PawnIO-COPYING.txt"; Flags: ignoreversion
+Source: "pawnio\HINWEIS.txt"; DestDir: "{app}"; DestName: "PawnIO-HINWEIS.txt"; Flags: ignoreversion
+; Im Programmordner statt in {tmp}: dort dürfen nur Administratoren schreiben. Wird nach dem Setup gelöscht.
+Source: "{#PawnIoSetup}"; DestDir: "{app}"; DestName: "PawnIO_setup.exe"; Flags: ignoreversion deleteafterinstall; Check: PawnIoFehlt
 
 [Icons]
 Name: "{commonprograms}\LüfterPilot"; Filename: "{app}\LuefterPilot.exe"; WorkingDir: "{app}"; Comment: "Lüftersteuerung"
@@ -252,12 +260,46 @@ begin
       'mit „Beenden“ schließen und das Setup erneut starten.';
 end;
 
+{ Installierte PawnIO-Version; dieselben Registry-Orte wie LibreHardwareMonitor }
+function PawnIoVersion: String;
+const
+  Key = 'SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\PawnIO';
+begin
+  if not RegQueryStringValue(HKLM64, Key, 'DisplayVersion', Result) then
+    if not RegQueryStringValue(HKLM32, Key, 'DisplayVersion', Result) then
+      Result := '';
+end;
+
+{ Nur installieren, wenn PawnIO fehlt oder älter als 2.0 ist. Eine neuere Version bleibt unangetastet. }
+function PawnIoFehlt: Boolean;
+var
+  Version: Int64;
+begin
+  Result := not StrToVersion(PawnIoVersion, Version)
+    or (ComparePackedVersion(Version, PackVersionComponents(2, 0, 0, 0)) < 0);
+end;
+
+procedure PawnIoInstallieren;
+begin
+  if not PawnIoFehlt then
+  begin
+    Log('PawnIO ist vorhanden: ' + PawnIoVersion);
+    exit;
+  end;
+  WizardForm.StatusLabel.Caption := 'PawnIO-Treiber wird installiert ...';
+  Ausfuehren(ExpandConstant('{app}\PawnIO_setup.exe'), '-install -silent');
+  if PawnIoFehlt then
+    SuppressibleMsgBox('Der PawnIO-Treiber ließ sich nicht installieren. Ohne ihn fehlen Mainboard-Sensoren und ' +
+      'Lüfter. Bitte von https://pawnio.eu installieren und LüfterPilot danach neu starten.', mbError, MB_OK, IDOK);
+end;
+
 procedure CurStepChanged(CurStep: TSetupStep);
 var
   Exe, Argument: String;
   Code: Integer;
 begin
   if CurStep <> ssPostInstall then exit;
+  PawnIoInstallieren; { vor dem Start, LüfterPilot sucht die Sensoren nur beim Start }
   Exe := ExpandConstant('{app}\LuefterPilot.exe');
   if WizardIsTaskSelected('autostart') then Argument := '--autostart-ein' else Argument := '--autostart-aus';
   if not Ausfuehren(Exe, Argument) then

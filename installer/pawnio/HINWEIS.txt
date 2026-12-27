@@ -1,0 +1,19 @@
+﻿PawnIO
+======
+
+Das Setup von LüfterPilot enthält den unveränderten offiziellen Installer des
+Treibers PawnIO, Version 2.2.0, Copyright namazso <admin@namazso.eu>.
+
+PawnIO ist freie Software unter der GNU General Public License, Version 2 oder
+später, mit einer Ausnahme für Programme, die nur über die Geräteschnittstelle
+(device IO control) mit PawnIO sprechen. Den Lizenztext enthält PawnIO-COPYING.txt.
+
+Quellcode dieser Version:
+- im selben GitHub-Release wie das Setup von LüfterPilot (PawnIO-2.2.0-Quellcode.zip)
+- https://github.com/namazso/PawnIO/tree/2.2.0
+
+Offizielle Seite: https://pawnio.eu
+
+LüfterPilot ist ein eigenständiges Programm unter der Apache-Lizenz 2.0.
+PawnIO bleibt bei der Deinstallation von LüfterPilot installiert, weil auch
+andere Programme den Treiber nutzen. Entfernen: Windows-Einstellungen > Apps > PawnIO.

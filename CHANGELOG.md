@@ -1,5 +1,12 @@
 # Änderungen
 
+## 1.1.0
+
+- **PawnIO in der Setup.exe**: Fehlt der Treiber oder ist er älter als 2.0, installiert das
+  Setup die mitgelieferte offizielle Version 2.2.0. Eine vorhandene Version bleibt unberührt.
+  Bei der Deinstallation bleibt PawnIO installiert, weil auch andere Programme es nutzen.
+- **Neues Symbol** für EXE, Fenster, Taskleiste, Infobereich, Startmenü und Setup.
+
 ## 1.0.0
 
 - **Setup.exe**: `LuefterPilot-<Version>-Setup.exe` installiert und aktualisiert LüfterPilot

@@ -6,3 +6,6 @@ Dieses Produkt enthält Software, die von Robert Backhaus entwickelt wurde
 
 This product includes software developed by Robert Backhaus
 (https://github.com/robertbackhaus-a11y/LuefterPilot).
+
+Die Setup.exe enthält den unveränderten Installer des Treibers PawnIO von namazso
+(GPL 2.0 oder später mit Ausnahme), siehe installer/pawnio/HINWEIS.txt.

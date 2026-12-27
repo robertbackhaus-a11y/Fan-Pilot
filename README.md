@@ -1,4 +1,4 @@
-# LüfterPilot
+# <img src="docs/icon.png" width="40" alt=""> LüfterPilot
 
 Lüftersteuerung für Windows mit eigenen Lüfterkurven. Gedacht für Mainboards mit
 Nuvoton/ITE Super-I/O (getestet mit ASUS ROG) und externe Radiatoren wie den MO-RA.
@@ -60,7 +60,7 @@ angesprochen.
 ## Voraussetzungen
 
 1. Windows 10/11 x64
-2. **PawnIO-Treiber** von <https://pawnio.eu>. LibreHardwareMonitor 0.9.6 nutzt ihn
+2. **PawnIO-Treiber**, in der Setup.exe enthalten, sonst von <https://pawnio.eu>. LibreHardwareMonitor 0.9.6 nutzt ihn
    statt des alten WinRing0; ohne ihn fehlen die Mainboard-Sensoren und Lüfter.
 3. Zum Bauen: **.NET SDK ab Version 8** (<https://dotnet.microsoft.com/download>)
    oder Visual Studio 2022 mit „.NET-Desktopentwicklung“.
@@ -82,7 +82,7 @@ Die EXE fragt nach Administratorrechten, die für den Hardwarezugriff nötig sin
 `LuefterPilot-<Version>-Setup.exe` aus dem
 [neuesten Release](https://github.com/robertbackhaus-a11y/Fan-Pilot/releases/latest) laden und
 starten. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen. Der
-PawnIO-Treiber wird nicht mitinstalliert (siehe [Voraussetzungen](#voraussetzungen)).
+PawnIO-Treiber wird mitinstalliert, wenn er fehlt.
 
 Selbst gebaut (nach `build.cmd`) geht es mit
 
@@ -161,3 +161,7 @@ Copyright 2026 Robert Backhaus
 Lizenziert unter der [Apache License 2.0](LICENSE). Wer LüfterPilot oder Teile davon
 weitergibt oder in eigene Software übernimmt, muss die Datei [`NOTICE`](NOTICE) mit
 der Namensnennung beilegen (Abschnitt 4 der Lizenz).
+
+Die Setup.exe enthält zusätzlich den unveränderten Installer von
+[PawnIO](https://github.com/namazso/PawnIO) (GPL 2.0 oder später mit Ausnahme), siehe
+[Hinweis](installer/pawnio/HINWEIS.txt). Sein Quellcode liegt demselben Release bei.
