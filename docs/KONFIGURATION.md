@@ -88,6 +88,7 @@ Konfigurationsdatei stehen und sich weder dort noch in der Oberfläche abschalte
 Bleibt ein Wert 5 s lang über seiner Grenze, laufen alle gesteuerten Lüfter auf 100 %,
 auch im manuellen Modus und bei erlaubtem Lüfterstopp. Aufgehoben wird die Notbremse,
 wenn alle Werte mindestens 5 °C unter ihrer Grenze liegen. Unplausible Messwerte
-(unter −20 °C oder über 150 °C) zählen nicht. Bei „Pause“ steuert weiterhin das BIOS.
+(unter −20 °C oder über 150 °C) zählen nicht. Liefert der heiße Sensor nach dem Auslösen
+keinen Wert mehr, bleibt die Notbremse noch bis zu 60 s aktiv. Bei „Pause“ steuert weiterhin das BIOS.
 
 Ein vollständiges Beispiel ist [`config-maximus-z790-mora.json`](../config-maximus-z790-mora.json).

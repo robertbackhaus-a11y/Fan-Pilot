@@ -1,5 +1,37 @@
 # Änderungen
 
+## 0.8.1
+
+Regelung und Hardwarezugriff:
+
+- **Lüfterwerte werden alle 5 s neu geschrieben.** LibreHardwareMonitor schreibt nur bei
+  Änderungen und verwirft einen Schreibzugriff stillschweigend, wenn ein anderes Programm
+  den ISA-Bus belegt. Ein so verlorener Wert (auch 100 % beim Not-Aus) blieb bisher dauerhaft
+  verloren, ebenso ein fester Wert, den das BIOS nach dem Standby zurücksetzt.
+- **Ein ausgefallenes Gerät stoppt nicht mehr die ganze Regelung.** Bisher pausierten drei
+  fehlgeschlagene Leseversuche eines USB-Sensors alle Lüfter. Jetzt gelten nur dessen
+  Sensoren als fehlend (Failsafe 100 % bzw. Not-Aus), alte Werte werden nicht weiterverwendet.
+- Lässt sich ein Ausgang nicht setzen, werden die übrigen trotzdem geregelt.
+- Notbremse: Ein kurzer Aussetzer des heißen Sensors hebt sie nicht mehr auf.
+- Nach dem Beenden kann ein verspäteter Durchlauf keine Lüfter mehr setzen.
+- Doppelte Einträge für denselben Ausgang in der Konfiguration regeln nicht mehr gegeneinander.
+
+Oberfläche:
+
+- Schließen mit abgeschaltetem „Schließen-Knopf minimiert in den Infobereich“ beendet
+  sauber, ohne Fehlermeldung.
+- Notbremse und Not-Aus werden nicht mehr von einer älteren Fehlermeldung verdeckt.
+- „Pause“ und „Test“ warten nicht mehr auf einen laufenden Hardwarezugriff.
+- Eine beschädigte `config.json` wird beim Start gemeldet.
+- Die Zeitumstellung löscht den Verlauf nicht mehr.
+- Sehr große Achsenbereiche im Kurveneditor frieren das Fenster nicht mehr ein, ungültige
+  Zahlen werden abgewiesen.
+
+Leistung:
+
+- Im Infobereich wird nur aufgezeichnet, bei offenem Fenster nur der sichtbare Tab aktualisiert.
+- Jede Kurve wird pro Durchlauf einmal statt mehrfach ausgewertet, ohne Zwischenlisten.
+
 ## 0.8.0
 
 - **Feste Notbremse**, nicht abschaltbar: CPU ≥ 98 °C, GPU-Kern ≥ 90 °C oder Wasser

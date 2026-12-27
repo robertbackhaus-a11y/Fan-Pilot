@@ -36,7 +36,8 @@ Regelschleife begrenzt die sicherheitsrelevanten Zeiten zusätzlich selbst:
 | Sensor einer Kurve fehlt länger als `SensorHoldSeconds` | Lüfter sofort auf 100 % (Failsafe) |
 | Not-Aus-Regel erfüllt (z. B. Wasser ≥ 42 °C, Durchfluss ≤ 20 L/h) | alle gesteuerten Lüfter auf 100 % |
 | CPU ≥ 98 °C, GPU-Kern ≥ 90 °C oder Wasser ≥ 50 °C für 5 s | **Notbremse**: alle gesteuerten Lüfter auf 100 %, nicht abschaltbar |
-| 3 Fehler der Regelschleife hintereinander | Pause, das BIOS übernimmt |
+| Ein Gerät antwortet nicht (z. B. USB-Sensor getrennt) | Nur seine Sensoren gelten als fehlend, alles andere wird weiter geregelt |
+| 3 Fehler der Regelschleife hintereinander (Lüfterausgang nicht setzbar, kein Gerät antwortet) | Pause, das BIOS übernimmt |
 | Regelschleife liefert länger als 10 s keinen Durchlauf | Warnung in Statuszeile und Infobereich |
 | Beenden, Abmelden, Programmfehler | alle Lüfter zurück an das BIOS |
 | Prozess hart beendet (Task-Manager) | letzter Wert bleibt, bis LüfterPilot neu startet (nicht abfangbar) |

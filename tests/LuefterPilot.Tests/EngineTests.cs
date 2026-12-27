@@ -181,4 +181,24 @@ public class EngineTests
         Assert.False(hw.Set.ContainsKey("ctl"));
         Assert.Contains("ctl", hw.ResetCalls);
     }
+
+    [Fact]
+    public void Failing_output_does_not_stop_the_others()
+    {
+        var (hw, engine, fan) = Setup(50);
+        engine.Config.Fans.Insert(0, new FanConfig { ControlId = "kaputt", Enabled = true, CurveId = "c" });
+        hw.FailingControl = "kaputt";
+        Assert.Throws<InvalidOperationException>(() => engine.Tick(TimeSpan.FromSeconds(1)));
+        Assert.Equal(40, hw.Set["ctl"], 3);
+    }
+
+    [Fact]
+    public void Nothing_is_set_after_shutdown()
+    {
+        var (hw, engine, _) = Setup(50);
+        engine.Tick(TimeSpan.FromSeconds(1));
+        engine.Shutdown();
+        engine.Tick(TimeSpan.FromSeconds(1));
+        Assert.False(hw.Set.ContainsKey("ctl"));
+    }
 }

@@ -10,10 +10,12 @@ internal sealed class FakeBackend : IHardwareBackend
 
     public IReadOnlyList<SensorInfo> Sensors { get; set; } = new List<SensorInfo>();
     public IReadOnlyList<ControlInfo> Controls { get; set; } = new List<ControlInfo>();
+    /// <summary>Setzen dieses Ausgangs schlägt fehl.</summary>
+    public string? FailingControl { get; set; }
     public void Open() { }
     public void Update() { }
     public float? GetValue(string sensorId) => Values.TryGetValue(sensorId, out var v) ? v : null;
-    public void SetControl(string controlId, float percent) { Set[controlId] = percent; ResetCalls.Remove(controlId); }
+    public void SetControl(string controlId, float percent) { if (controlId == FailingControl) throw new InvalidOperationException("Ausgang antwortet nicht"); Set[controlId] = percent; ResetCalls.Remove(controlId); }
     public void ResetControl(string controlId) { Set.Remove(controlId); ResetCalls.Add(controlId); }
     public void ResetAll() { foreach (var k in Set.Keys.ToList()) ResetControl(k); }
     public void Dispose() => ResetAll();

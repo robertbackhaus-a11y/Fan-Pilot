@@ -74,4 +74,36 @@ public class ConfigTests
         Assert.True(engine.GetState("ctl").Failsafe);
         Assert.Equal(100, hw.Set["ctl"], 3);
     }
+
+    [Fact]
+    public void Sanitize_limits_editor_axis_and_removes_duplicate_fans()
+    {
+        var c = ConfigStore.Sanitize(new AppConfig
+        {
+            Curves = { new CurveConfig { EditorMinTemp = -1e12, EditorMaxTemp = 1e12 }, new CurveConfig { EditorMinTemp = 80, EditorMaxTemp = 20 } },
+            Fans = { new FanConfig { ControlId = "a", Name = "erster" }, new FanConfig { ControlId = "a" }, new FanConfig { ControlId = "b" } },
+        });
+        Assert.Equal(-50, c.Curves[0].EditorMinTemp);
+        Assert.Equal(200, c.Curves[0].EditorMaxTemp);
+        Assert.Equal(85, c.Curves[1].EditorMaxTemp);
+        Assert.Equal(new[] { "a", "b" }, c.Fans.Select(f => f.ControlId));
+        Assert.Equal("erster", c.Fans[0].Name);
+    }
+
+    [Fact]
+    public void Damaged_file_is_reported_and_kept()
+    {
+        var dir = Directory.CreateTempSubdirectory().FullName;
+        try
+        {
+            var path = Path.Combine(dir, "config.json");
+            Assert.Null(ConfigStore.Load(path, out var damaged));
+            Assert.False(damaged); // erster Start
+            File.WriteAllText(path, "{ kaputt");
+            Assert.Null(ConfigStore.Load(path, out damaged));
+            Assert.True(damaged);
+            Assert.Equal("{ kaputt", File.ReadAllText(path + ".defekt"));
+        }
+        finally { Directory.Delete(dir, true); }
+    }
 }

@@ -24,6 +24,12 @@ public static class SafetyLimits
     /// <summary>Aufgehoben wird erst, wenn alle Werte so weit unter ihrer Grenze liegen.</summary>
     public const double ReleaseMargin = 5;
 
+    /// <summary>
+    /// So lange hält die ausgelöste Notbremse an, wenn der heiße Sensor keinen Wert mehr liefert.
+    /// Ein kurzer Aussetzer hebt sie damit nicht auf.
+    /// </summary>
+    public const double MissingHoldSeconds = 60;
+
     /// <summary>Werte außerhalb dieses Bereichs sind Lesefehler (z. B. 255 °C) und werden ignoriert.</summary>
     public const double MinPlausible = -20, MaxPlausible = 150;
 

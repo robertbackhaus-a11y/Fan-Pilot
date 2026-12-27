@@ -57,14 +57,16 @@ public sealed class CurveEditor : FrameworkElement
     private CurvePoint? _drag;
     private CurvePoint? _hover;
 
-    private static readonly Brush Background = new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27));
-    private static readonly Pen GridPen = new(new SolidColorBrush(Color.FromRgb(0x37, 0x41, 0x51)), 1);
-    private static readonly Pen CurvePen = new(new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)), 2.5);
-    private static readonly Pen LivePen = new(new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B)), 1.5) { DashStyle = DashStyles.Dash };
-    private static readonly Brush PointBrush = new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8));
+    private static readonly Brush Background = Frozen(new SolidColorBrush(Color.FromRgb(0x11, 0x18, 0x27)));
+    private static readonly Pen GridPen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x37, 0x41, 0x51)), 1));
+    private static readonly Pen CurvePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)), 2.5));
+    private static readonly Pen LivePen = Frozen(new Pen(new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B)), 1.5) { DashStyle = DashStyles.Dash });
+    private static readonly Brush PointBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x38, 0xBD, 0xF8)));
     private static readonly Brush ActiveBrush = Brushes.White;
-    private static readonly Brush LiveBrush = new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B));
-    private static readonly Brush TextBrush = new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF));
+    private static readonly Brush LiveBrush = Frozen(new SolidColorBrush(Color.FromRgb(0xF5, 0x9E, 0x0B)));
+    private static readonly Brush TextBrush = Frozen(new SolidColorBrush(Color.FromRgb(0x9C, 0xA3, 0xAF)));
+
+    private static T Frozen<T>(T f) where T : Freezable { f.Freeze(); return f; }
 
     public CurveEditor()
     {

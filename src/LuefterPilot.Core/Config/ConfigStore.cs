@@ -17,8 +17,13 @@ public static class ConfigStore
     public static string DefaultPath => Path.Combine(
         Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData), "LuefterPilot", "config.json");
 
-    public static AppConfig? Load(string path)
+    public static AppConfig? Load(string path) => Load(path, out _);
+
+    /// <param name="path">Pfad der JSON-Datei.</param>
+    /// <param name="damaged">Die Datei war da, aber nicht lesbar; sie wurde als „.defekt“ gesichert.</param>
+    public static AppConfig? Load(string path, out bool damaged)
     {
+        damaged = false;
         if (!File.Exists(path)) return null;
         try
         {
@@ -29,6 +34,7 @@ public static class ConfigStore
         {
             // Defekte Datei sichern statt überschreiben.
             File.Copy(path, path + ".defekt", overwrite: true);
+            damaged = true;
             return null;
         }
     }
@@ -37,6 +43,10 @@ public static class ConfigStore
     public const double MaxSensorHoldSeconds = 60;
     /// <summary>Obergrenze für die Verzögerung einer Not-Aus-Regel (Sekunden).</summary>
     public const double MaxAlarmDelaySeconds = 300;
+    /// <summary>Größte Hysterese einer Kurve (°C).</summary>
+    public const double MaxHysteresis = 20;
+    /// <summary>Temperaturbereich für lineare Kurven und die Achse des Kurveneditors (°C).</summary>
+    public const double MinTemperature = -50, MaxTemperature = 200;
 
     /// <summary>
     /// Bringt eine geladene Konfiguration in gültige Grenzen. Die Datei liegt in %AppData% und
@@ -65,12 +75,16 @@ public static class ConfigStore
             k.FixedPercent = Limit(k.FixedPercent, 0, 100, 100);
             k.MinPercent = Limit(k.MinPercent, 0, 100, 30);
             k.MaxPercent = Limit(k.MaxPercent, 0, 100, 100);
-            k.MinTemp = Limit(k.MinTemp, -50, 200, 30);
-            k.MaxTemp = Limit(k.MaxTemp, -50, 200, 80);
-            k.Hysteresis = Limit(k.Hysteresis, 0, 20, 2);
+            k.MinTemp = Limit(k.MinTemp, MinTemperature, MaxTemperature, 30);
+            k.MaxTemp = Limit(k.MaxTemp, MinTemperature, MaxTemperature, 80);
+            k.Hysteresis = Limit(k.Hysteresis, 0, MaxHysteresis, 2);
+            // Ein riesiger Achsenbereich würde den Kurveneditor mit Millionen Rasterlinien einfrieren.
+            k.EditorMinTemp = Limit(k.EditorMinTemp, MinTemperature, MaxTemperature - 5, 20);
+            k.EditorMaxTemp = Limit(k.EditorMaxTemp, k.EditorMinTemp + 5, MaxTemperature, 100);
         }
 
-        c.Fans = (c.Fans ?? new()).Where(x => x is not null && !string.IsNullOrEmpty(x.ControlId)).ToList();
+        c.Fans = (c.Fans ?? new()).Where(x => x is not null && !string.IsNullOrEmpty(x.ControlId))
+            .DistinctBy(x => x.ControlId).ToList(); // zwei Einträge für einen Ausgang würden gegeneinander regeln
         foreach (var f in c.Fans)
         {
             f.Name ??= "";
@@ -91,7 +105,8 @@ public static class ConfigStore
         return c;
     }
 
-    private static double Limit(double value, double min, double max, double fallback) =>
+    /// <summary>Begrenzt eine Zahl; NaN und Unendlich ergeben <paramref name="fallback"/>.</summary>
+    public static double Limit(double value, double min, double max, double fallback) =>
         double.IsFinite(value) ? Math.Clamp(value, min, max) : fallback;
 
     /// <summary>Tiefe Kopie, z. B. für die Regelschleife, die auf einem eigenen Thread läuft.</summary>

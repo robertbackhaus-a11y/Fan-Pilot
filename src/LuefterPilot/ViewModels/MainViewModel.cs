@@ -92,7 +92,20 @@ public sealed class MainViewModel : ObservableObject
     }
 
     /// <summary>0 = Übersicht, 1 = Lüfter, 2 = Kurven, 3 = Sensoren, 4 = Einstellungen.</summary>
-    public int SelectedTabIndex { get => _selectedTabIndex; set => SetField(ref _selectedTabIndex, value); }
+    public int SelectedTabIndex { get => _selectedTabIndex; set { if (SetField(ref _selectedTabIndex, value)) RefreshDisplay(); } }
+
+    /// <summary>Fenster ist sichtbar. Im Infobereich werden die Werte nur aufgezeichnet, nicht angezeigt.</summary>
+    public bool DisplayActive
+    {
+        get => _displayActive;
+        set
+        {
+            if (_displayActive == value) return;
+            _displayActive = value;
+            RefreshDisplay();
+        }
+    }
+    private bool _displayActive;
 
     internal void EditCurve(CurveViewModel curve)
     {
@@ -130,7 +143,7 @@ public sealed class MainViewModel : ObservableObject
         get => _engine.Paused;
         set
         {
-            _engine.Invoke(e => e.SetPaused(value));
+            _engine.SetPaused(value);
             OnPropertyChanged();
             OnPropertyChanged(nameof(StatusText));
         }
@@ -146,9 +159,12 @@ public sealed class MainViewModel : ObservableObject
     {
         get
         {
+            // Notbremse und Not-Aus zuerst: Eine ältere Fehlermeldung darf sie nicht verdecken.
+            var alarm = _status.EmergencyActive ? _status.EmergencyText : _status.AlarmActive ? _status.AlarmText : null;
+            if (alarm is not null)
+                return alarm + (Paused ? " (pausiert, BIOS steuert)" : " → gesteuerte Lüfter auf 100 %")
+                             + (string.IsNullOrEmpty(ErrorText) ? "" : " · " + ErrorText);
             if (!string.IsNullOrEmpty(ErrorText)) return ErrorText;
-            if (_status.EmergencyActive) return _status.EmergencyText + " → gesteuerte Lüfter auf 100 %";
-            if (_status.AlarmActive) return _status.AlarmText + " → gesteuerte Lüfter auf 100 %";
             if (Paused) return "Pausiert: alle Lüfter gehören dem BIOS";
             var active = _config.Fans.Count(f => f.Enabled && (f.Mode == FanMode.Manual || f.CurveId is not null));
             return $"{active} von {_config.Fans.Count} Lüfterausgängen gesteuert";
@@ -249,8 +265,7 @@ public sealed class MainViewModel : ObservableObject
 
     internal void TestFan(FanViewModel fan)
     {
-        var id = fan.Config.ControlId;
-        _engine.Invoke(e => e.StartTest(id));
+        _engine.StartTest(fan.Config.ControlId);
     }
 
     internal void RemoveAlarm(AlarmViewModel alarm)
@@ -274,16 +289,31 @@ public sealed class MainViewModel : ObservableObject
             _lastPaused = status.Paused;
             OnPropertyChanged(nameof(Paused)); // z. B. Pause nach wiederholten Fehlern
         }
-        foreach (var f in Fans) f.Refresh(status);
-        foreach (var c in Curves)
-        {
-            c.Refresh(status);
-            c.RefreshOverview(status.GetCurveOutput(c.Id), Fans);
-        }
-        foreach (var s in Sensors) s.Refresh(status);
+        foreach (var c in Curves) c.Refresh(status); // auch für den Tooltip im Infobereich
         // Verlauf immer aufzeichnen, auch wenn das Fenster im Infobereich liegt.
-        var now = DateTime.Now;
-        foreach (var o in OverviewItems) o.Refresh(status, now, HistoryMinutes);
+        var now = DateTime.UtcNow; // UTC: die Zeitumstellung darf den Verlauf nicht löschen
+        foreach (var o in OverviewItems) o.Record(status, now);
+        RefreshDisplay();
+    }
+
+    /// <summary>Aktualisiert nur, was gerade zu sehen ist: den gewählten Tab eines sichtbaren Fensters.</summary>
+    private void RefreshDisplay()
+    {
+        if (!DisplayActive) return;
+        switch (SelectedTabIndex)
+        {
+            case 0:
+                var now = DateTime.UtcNow;
+                foreach (var o in OverviewItems) o.Refresh(_status, now, HistoryMinutes);
+                foreach (var c in Curves) c.RefreshOverview(_status.GetCurveOutput(c.Id), Fans);
+                break;
+            case 1:
+                foreach (var f in Fans) f.Refresh(_status);
+                break;
+            case 3:
+                foreach (var s in Sensors) s.Refresh(_status);
+                break;
+        }
     }
 
     private bool _lastPaused;

@@ -1,3 +1,4 @@
+using System.Runtime.ExceptionServices;
 using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Curves;
 using LuefterPilot.Core.Hardware;
@@ -46,6 +47,9 @@ public sealed class FanEngine
     public bool EmergencyActive { get; private set; }
     public string? EmergencyText { get; private set; }
     private double? _emergencySince;
+    /// <summary>Überwachte Sensoren, die zuletzt nahe an oder über ihrer Grenze lagen, mit Zeitpunkt.</summary>
+    private readonly Dictionary<string, double> _hotSensors = new();
+    private volatile bool _shutdown;
 
     /// <summary>Pausiert: alle Lüfter gehören dem BIOS.</summary>
     public bool Paused => _paused;
@@ -88,65 +92,78 @@ public sealed class FanEngine
 
     public void Tick(TimeSpan elapsed)
     {
+        if (_shutdown) return;
         _hw.Update();
         _now += Math.Max(0, elapsed.TotalSeconds);
-        var curves = Config.Curves.GroupBy(c => c.Id).ToDictionary(g => g.Key, g => g.First());
+        var curves = new Dictionary<string, CurveConfig>(Config.Curves.Count);
+        foreach (var c in Config.Curves) curves.TryAdd(c.Id, c);
         var seconds = Math.Clamp(elapsed.TotalSeconds, 0.05, 5);
         CheckAlarms();
         CheckSafetyLimits();
 
-        foreach (var fan in Config.Fans)
-        {
-            var state = GetState(fan.ControlId);
-
-            state.Testing = state.TestUntil > _now;
-            if (state.Testing && !Paused)
-            {
-                _hw.SetControl(fan.ControlId, 100);
-                state.Output = 100;
-                state.Target = 100;
-                continue;
-            }
-
-            CurveConfig? curve = null;
-            var usable = !Paused && fan.Enabled && (fan.Mode == FanMode.Manual
-                || (fan.CurveId is not null && curves.TryGetValue(fan.CurveId, out curve)));
-            if (!usable)
-            {
-                Release(state);
-                continue;
-            }
-
-            var raw = fan.Mode == FanMode.Manual
-                ? Math.Clamp(fan.ManualPercent, 0, 100)
-                : Evaluator.Evaluate(curve!, GetValue, curves);
-            state.Failsafe = raw is null;
-            var target = ApplyLimits(fan, raw ?? 100);
-            state.Target = target;
-
-            double output;
-            if (state.Failsafe || AlarmActive || EmergencyActive)
-                output = 100; // sofort, ohne Rampe
-            else if (state.Output is null)
-                output = target; // Übernahme vom BIOS: Lüfter dreht bereits
-            else if (state.Output <= 0 && target > 0)
-                output = Math.Max(target, Math.Min(fan.StartPercent, fan.MaxPercent)); // Anlaufhilfe
-            else
-                output = Ramp(state.Output.Value, target, fan, seconds);
-
-            _hw.SetControl(fan.ControlId, (float)output);
-            state.Output = output;
-        }
-
-        // Ergebnis jeder Kurve für die Anzeige (Hysterese ist bei gleichem Eingang idempotent).
+        // Jede Kurve einmal auswerten, für die Lüfter und für die Anzeige.
         _curveOutputs.Clear();
         foreach (var c in curves.Values)
             _curveOutputs[c.Id] = Evaluator.Evaluate(c, GetValue, curves);
 
+        // Lässt sich ein Ausgang nicht setzen, werden die übrigen trotzdem geregelt.
+        Exception? error = null;
+        foreach (var fan in Config.Fans)
+        {
+            if (_shutdown) return;
+            try { Regulate(fan, seconds); }
+            catch (Exception ex) { error ??= ex; }
+        }
+
         // Lüfter, die aus der Konfiguration entfernt wurden, zurückgeben.
-        var configured = Config.Fans.Select(f => f.ControlId).ToHashSet();
-        foreach (var s in _states.Values.Where(s => !configured.Contains(s.ControlId)))
-            Release(s);
+        foreach (var s in _states.Values)
+            if (s.Output is not null && Config.Fans.All(f => f.ControlId != s.ControlId))
+                Release(s);
+
+        if (error is not null) ExceptionDispatchInfo.Throw(error);
+    }
+
+    private void Regulate(FanConfig fan, double seconds)
+    {
+        var state = GetState(fan.ControlId);
+
+        state.Testing = state.TestUntil > _now;
+        if (state.Testing && !Paused)
+        {
+            _hw.SetControl(fan.ControlId, 100);
+            state.Output = 100;
+            state.Target = 100;
+            return;
+        }
+
+        double? curveOutput = null;
+        var usable = !Paused && fan.Enabled && (fan.Mode == FanMode.Manual
+            || (fan.CurveId is not null && _curveOutputs.TryGetValue(fan.CurveId, out curveOutput)));
+        if (!usable)
+        {
+            Release(state);
+            return;
+        }
+
+        var raw = fan.Mode == FanMode.Manual
+            ? Math.Clamp(fan.ManualPercent, 0, 100)
+            : curveOutput;
+        state.Failsafe = raw is null;
+        var target = ApplyLimits(fan, raw ?? 100);
+        state.Target = target;
+
+        double output;
+        if (state.Failsafe || AlarmActive || EmergencyActive)
+            output = 100; // sofort, ohne Rampe
+        else if (state.Output is null)
+            output = target; // Übernahme vom BIOS: Lüfter dreht bereits
+        else if (state.Output <= 0 && target > 0)
+            output = Math.Max(target, Math.Min(fan.StartPercent, fan.MaxPercent)); // Anlaufhilfe
+        else
+            output = Ramp(state.Output.Value, target, fan, seconds);
+
+        state.Output = output; // vor dem Setzen: auch nach einem Fehler dabei zurückgeben
+        _hw.SetControl(fan.ControlId, (float)output);
     }
 
     /// <summary>
@@ -202,7 +219,8 @@ public sealed class FanEngine
     /// Feste Notbremse: unabhängig von Konfiguration und Not-Aus-Regeln. Liest die Rohwerte
     /// (ohne Überbrückung), unplausible Werte zählen nicht. Auslösen nach
     /// <see cref="SafetyLimits.DelaySeconds"/>, Aufheben erst mit Abstand
-    /// <see cref="SafetyLimits.ReleaseMargin"/> unter allen Grenzen.
+    /// <see cref="SafetyLimits.ReleaseMargin"/> unter allen Grenzen. Verstummt ein heißer Sensor,
+    /// gilt er noch <see cref="SafetyLimits.MissingHoldSeconds"/> lang als heiß.
     /// </summary>
     private void CheckSafetyLimits()
     {
@@ -211,21 +229,26 @@ public sealed class FanEngine
         foreach (var s in _hw.Sensors)
         {
             if (SafetyLimits.LimitFor(s) is not { } limit) continue;
-            if (_hw.GetValue(s.Id) is not { } v || !SafetyLimits.IsPlausible(v)) continue;
+            if (_hw.GetValue(s.Id) is not { } v || !SafetyLimits.IsPlausible(v))
+            {
+                if (_hotSensors.TryGetValue(s.Id, out var seen) && _now - seen <= SafetyLimits.MissingHoldSeconds)
+                    nearLimit = true;
+                continue;
+            }
             if (v >= limit)
                 over ??= $"Notbremse: {s.Name} ({s.HardwareName}) = {v:0.0} °C (Grenze {limit:0} °C)";
             if (v > limit - SafetyLimits.ReleaseMargin)
+            {
                 nearLimit = true;
+                _hotSensors[s.Id] = _now;
+            }
+            else _hotSensors.Remove(s.Id);
         }
 
         if (over is not null)
         {
             _emergencySince ??= _now;
-            if (!EmergencyActive && _now - _emergencySince.Value >= SafetyLimits.DelaySeconds)
-            {
-                EmergencyActive = true;
-                EmergencyText = over;
-            }
+            if (_now - _emergencySince.Value >= SafetyLimits.DelaySeconds) EmergencyActive = true;
             if (EmergencyActive) EmergencyText = over;
         }
         else
@@ -267,6 +290,16 @@ public sealed class FanEngine
         state.Output = null;
         state.Target = null;
         state.Failsafe = false;
+    }
+
+    /// <summary>
+    /// Gibt alle Lüfter endgültig an das BIOS zurück. Ein noch laufender Durchlauf (z. B. nach
+    /// einem hängenden Hardwarezugriff) setzt danach keine Lüfter mehr.
+    /// </summary>
+    public void Shutdown()
+    {
+        _shutdown = true;
+        ReleaseAll();
     }
 
     public void ReleaseAll()

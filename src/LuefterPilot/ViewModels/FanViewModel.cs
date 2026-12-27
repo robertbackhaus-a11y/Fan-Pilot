@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using System.Windows.Media;
+using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Engine;
 using LuefterPilot.Core.Hardware;
 using LuefterPilot.Core.Models;
@@ -58,13 +59,13 @@ public sealed class FanViewModel : ObservableObject
     public double ManualPercent
     {
         get => Config.ManualPercent;
-        set => Update(() => Config.ManualPercent = Math.Round(Math.Clamp(value, 0, 100)));
+        set => Update(() => Config.ManualPercent = Math.Round(ConfigStore.Limit(value, 0, 100, Config.ManualPercent)));
     }
-    public double MinPercent { get => Config.MinPercent; set => Update(() => Config.MinPercent = Math.Clamp(value, 0, 100)); }
-    public double MaxPercent { get => Config.MaxPercent; set => Update(() => Config.MaxPercent = Math.Clamp(value, 0, 100)); }
-    public double StartPercent { get => Config.StartPercent; set => Update(() => Config.StartPercent = Math.Clamp(value, 0, 100)); }
-    public double StepUpPerSecond { get => Config.StepUpPerSecond; set => Update(() => Config.StepUpPerSecond = Math.Max(0, value)); }
-    public double StepDownPerSecond { get => Config.StepDownPerSecond; set => Update(() => Config.StepDownPerSecond = Math.Max(0, value)); }
+    public double MinPercent { get => Config.MinPercent; set => Update(() => Config.MinPercent = ConfigStore.Limit(value, 0, 100, Config.MinPercent)); }
+    public double MaxPercent { get => Config.MaxPercent; set => Update(() => Config.MaxPercent = ConfigStore.Limit(value, 0, 100, Config.MaxPercent)); }
+    public double StartPercent { get => Config.StartPercent; set => Update(() => Config.StartPercent = ConfigStore.Limit(value, 0, 100, Config.StartPercent)); }
+    public double StepUpPerSecond { get => Config.StepUpPerSecond; set => Update(() => Config.StepUpPerSecond = ConfigStore.Limit(value, 0, 100, Config.StepUpPerSecond)); }
+    public double StepDownPerSecond { get => Config.StepDownPerSecond; set => Update(() => Config.StepDownPerSecond = ConfigStore.Limit(value, 0, 100, Config.StepDownPerSecond)); }
     public bool AllowStop { get => Config.AllowStop; set => Update(() => Config.AllowStop = value); }
 
     public string HardwareText => Info?.Display ?? "Ausgang nicht gefunden";

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using LibreHardwareMonitor.Hardware;
 
 namespace LuefterPilot.Core.Hardware;
@@ -22,9 +23,14 @@ public sealed class LhmBackend : IHardwareBackend
 
     private readonly Dictionary<string, ISensor> _sensors = new();
     private readonly HashSet<string> _touched = new();
+    private readonly Stopwatch _clock = Stopwatch.StartNew();
+    private readonly UpdateGuard _guard;
+    private readonly ControlRefresher _refresher = new();
     private List<SensorInfo> _sensorInfos = new();
     private List<ControlInfo> _controlInfos = new();
     private bool _open;
+
+    public LhmBackend() => _guard = new UpdateGuard(() => _clock.Elapsed.TotalSeconds);
 
     public IReadOnlyList<SensorInfo> Sensors => _sensorInfos;
     public IReadOnlyList<ControlInfo> Controls => _controlInfos;
@@ -37,17 +43,21 @@ public sealed class LhmBackend : IHardwareBackend
         Rebuild();
     }
 
+    /// <summary>
+    /// Liest alle Geräte aus. Fällt eines aus, liefern nur seine Sensoren keinen Wert mehr;
+    /// eine Ausnahme gibt es erst, wenn gar kein Gerät mehr antwortet.
+    /// </summary>
     public void Update()
     {
-        foreach (var hw in _computer.Hardware)
-            UpdateRecursive(hw);
-    }
-
-    private static void UpdateRecursive(IHardware hw)
-    {
-        hw.Update();
-        foreach (var sub in hw.SubHardware)
-            UpdateRecursive(sub);
+        Exception? error = null;
+        var anyOk = false;
+        foreach (var hw in All(_computer.Hardware))
+        {
+            error = _guard.Run(hw, hw.Update) ?? error;
+            anyOk |= !_guard.IsFailed(hw);
+        }
+        if (!anyOk && error is not null)
+            throw new InvalidOperationException("Kein Gerät antwortet: " + error.Message, error);
     }
 
     private static IEnumerable<IHardware> All(IEnumerable<IHardware> list)
@@ -98,17 +108,20 @@ public sealed class LhmBackend : IHardwareBackend
     }
 
     public float? GetValue(string sensorId) =>
-        _sensors.TryGetValue(sensorId, out var s) ? s.Value : null;
+        // Ein ausgefallenes Gerät behält in LibreHardwareMonitor seine alten Werte: nicht verwenden.
+        _sensors.TryGetValue(sensorId, out var s) && !_guard.IsFailed(s.Hardware) ? s.Value : null;
 
     public void SetControl(string controlId, float percent)
     {
         if (!_sensors.TryGetValue(controlId, out var s) || s.Control is not { } c) return;
-        c.SetSoftware(Math.Clamp(percent, c.MinSoftwareValue, c.MaxSoftwareValue));
-        _touched.Add(controlId);
+        _touched.Add(controlId); // vor dem Schreiben: auch nach einem Fehler dabei zurückgeben
+        var value = Math.Clamp(percent, c.MinSoftwareValue, c.MaxSoftwareValue);
+        c.SetSoftware(_refresher.Next(controlId, value, _clock.Elapsed.TotalSeconds));
     }
 
     public void ResetControl(string controlId)
     {
+        _refresher.Forget(controlId);
         if (_sensors.TryGetValue(controlId, out var s) && s.Control is { } c)
             c.SetDefault();
         _touched.Remove(controlId);

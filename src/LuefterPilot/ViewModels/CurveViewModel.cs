@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using System.Collections.ObjectModel;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Hardware;
 using LuefterPilot.Core.Models;
 
@@ -135,24 +136,24 @@ public sealed class CurveViewModel : ObservableObject
         : Config.SensorId is null ? "Keine passenden Sensoren gefunden."
         : $"{1 + Config.ExtraSensorIds.Count} Sensor(en) gefunden, der höchste Wert zählt.";
     public string? SensorId2 { get => Config.SensorId2; set => Update(() => Config.SensorId2 = value); }
-    public double Hysteresis { get => Config.Hysteresis; set => Update(() => Config.Hysteresis = Math.Max(0, value)); }
-    public double FixedPercent { get => Config.FixedPercent; set => Update(() => Config.FixedPercent = Math.Clamp(value, 0, 100)); }
-    public double MinTemp { get => Config.MinTemp; set => Update(() => Config.MinTemp = value); }
-    public double MaxTemp { get => Config.MaxTemp; set => Update(() => Config.MaxTemp = value); }
-    public double MinPercent { get => Config.MinPercent; set => Update(() => Config.MinPercent = Math.Clamp(value, 0, 100)); }
-    public double MaxPercent { get => Config.MaxPercent; set => Update(() => Config.MaxPercent = Math.Clamp(value, 0, 100)); }
+    public double Hysteresis { get => Config.Hysteresis; set => Update(() => Config.Hysteresis = ConfigStore.Limit(value, 0, ConfigStore.MaxHysteresis, Config.Hysteresis)); }
+    public double FixedPercent { get => Config.FixedPercent; set => Update(() => Config.FixedPercent = ConfigStore.Limit(value, 0, 100, Config.FixedPercent)); }
+    public double MinTemp { get => Config.MinTemp; set => Update(() => Config.MinTemp = ConfigStore.Limit(value, ConfigStore.MinTemperature, ConfigStore.MaxTemperature, Config.MinTemp)); }
+    public double MaxTemp { get => Config.MaxTemp; set => Update(() => Config.MaxTemp = ConfigStore.Limit(value, ConfigStore.MinTemperature, ConfigStore.MaxTemperature, Config.MaxTemp)); }
+    public double MinPercent { get => Config.MinPercent; set => Update(() => Config.MinPercent = ConfigStore.Limit(value, 0, 100, Config.MinPercent)); }
+    public double MaxPercent { get => Config.MaxPercent; set => Update(() => Config.MaxPercent = ConfigStore.Limit(value, 0, 100, Config.MaxPercent)); }
     public MixMode MixMode { get => Config.MixMode; set => Update(() => Config.MixMode = value); }
 
     public double EditorMinTemp
     {
         get => Config.EditorMinTemp;
-        set => Update(() => Config.EditorMinTemp = Math.Min(value, Config.EditorMaxTemp - 5));
+        set => Update(() => Config.EditorMinTemp = ConfigStore.Limit(value, ConfigStore.MinTemperature, Config.EditorMaxTemp - 5, Config.EditorMinTemp));
     }
 
     public double EditorMaxTemp
     {
         get => Config.EditorMaxTemp;
-        set => Update(() => Config.EditorMaxTemp = Math.Max(value, Config.EditorMinTemp + 5));
+        set => Update(() => Config.EditorMaxTemp = ConfigStore.Limit(value, Config.EditorMinTemp + 5, ConfigStore.MaxTemperature, Config.EditorMaxTemp));
     }
 
     public ObservableCollection<MixSourceItem> MixSources { get; } = new();

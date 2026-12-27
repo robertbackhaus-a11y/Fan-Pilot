@@ -111,7 +111,8 @@ public partial class App : Application
                             "und ob Armoury Crate / AI Suite den Zugriff blockiert.", "LüfterPilot",
                 MessageBoxButton.OK, MessageBoxImage.Warning);
 
-        _config = ConfigStore.Load(ConfigStore.DefaultPath) ?? new AppConfig();
+        var loaded = ConfigStore.Load(ConfigStore.DefaultPath, out var damaged);
+        _config = loaded ?? new AppConfig();
         ConfigStore.Merge(_config, _hw);
         SaveNow();
 
@@ -139,10 +140,17 @@ public partial class App : Application
             if (_config.MinimizeToTray)
             {
                 a.Cancel = true;
-                _window.Hide();
+                _window?.Hide();
             }
-            else ExitApp();
+            else
+            {
+                // Das Fenster schließt sich gerade selbst; ein weiteres Close() darin wäre ein Fehler.
+                _window = null;
+                ExitApp();
+            }
         };
+        _window.IsVisibleChanged += (_, _) => UpdateDisplayActive();
+        _window.StateChanged += (_, _) => UpdateDisplayActive();
 
         _tray = new TrayIcon(ShowWindow, () => _vm.Paused = !_vm.Paused, ExitApp);
 
@@ -153,6 +161,12 @@ public partial class App : Application
             if (repaired is not null) _tray.ShowInfo(repaired);
         }
         catch (Exception ex) { _vm.ErrorText = "Autostart: " + ex.Message; }
+
+        if (damaged)
+        {
+            _vm.ErrorText = DamagedPrefix + " (gesichert als config.json.defekt), kein Lüfter wird gesteuert. Bitte neu einrichten.";
+            _tray.ShowWarning(_vm.ErrorText);
+        }
 
         var minimized = _config.StartMinimized || e.Args.Contains("--minimized");
         if (!minimized) _window.Show();
@@ -209,6 +223,13 @@ public partial class App : Application
         else _stale = false;
     }
 
+    /// <summary>Ohne sichtbares Fenster wird nur aufgezeichnet, nicht angezeigt.</summary>
+    private void UpdateDisplayActive()
+    {
+        if (_vm is not null && _window is not null)
+            _vm.DisplayActive = _window.IsVisible && _window.WindowState != WindowState.Minimized;
+    }
+
     private void ShowWindow()
     {
         if (_window is null) return;
@@ -217,10 +238,18 @@ public partial class App : Application
         _window.Activate();
     }
 
+    private const string SaveErrorPrefix = "Speichern fehlgeschlagen: ";
+    private const string DamagedPrefix = "config.json war beschädigt";
+
     private void SaveNow()
     {
-        try { ConfigStore.Save(_config, ConfigStore.DefaultPath); }
-        catch (Exception ex) { if (_vm is not null) _vm.ErrorText = "Speichern fehlgeschlagen: " + ex.Message; }
+        try
+        {
+            ConfigStore.Save(_config, ConfigStore.DefaultPath);
+            if (_vm is not null && (_vm.ErrorText.StartsWith(SaveErrorPrefix) || _vm.ErrorText.StartsWith(DamagedPrefix)))
+                _vm.ErrorText = "";
+        }
+        catch (Exception ex) { if (_vm is not null) _vm.ErrorText = SaveErrorPrefix + ex.Message; }
     }
 
     private void ExitApp()

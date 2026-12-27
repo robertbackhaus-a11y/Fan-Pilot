@@ -90,7 +90,16 @@ public sealed class OverviewItemViewModel : ObservableObject
 
     private string Format(double v) => v.ToString("F" + Decimals, CultureInfo.CurrentCulture);
 
-    public void Refresh(ISensorValues hw, DateTime now, int windowMinutes)
+    private static float? Read(ISensorValues hw, string id) =>
+        hw.GetValue(id) is { } v && float.IsFinite(v) ? v : null;
+
+    /// <summary>Messwert in den Verlauf aufnehmen (Zeit in UTC).</summary>
+    public void Record(ISensorValues hw, DateTime nowUtc)
+    {
+        if (SensorId is { } id) _history.Record(id, nowUtc, Read(hw, id));
+    }
+
+    public void Refresh(ISensorValues hw, DateTime nowUtc, int windowMinutes)
     {
         if (SensorId is not { } id)
         {
@@ -98,12 +107,8 @@ public sealed class OverviewItemViewModel : ObservableObject
             StatsText = "";
             return;
         }
-        var raw = hw.GetValue(id);
-        float? value = raw is { } r && float.IsFinite(r) ? r : null;
-        _history.Record(id, now, value);
-
-        ValueText = value is { } v ? $"{Format(v)} {Unit}" : "–";
-        var stats = _history.Get(id).Stats(now - TimeSpan.FromMinutes(windowMinutes));
+        ValueText = Read(hw, id) is { } v ? $"{Format(v)} {Unit}" : "–";
+        var stats = _history.Get(id).Stats(nowUtc - TimeSpan.FromMinutes(windowMinutes));
         StatsText = stats is { } s
             ? $"Min {Format(s.Min)} · Ø {Format(s.Average)} · Max {Format(s.Max)} {Unit}"
             : "Noch keine Messwerte";

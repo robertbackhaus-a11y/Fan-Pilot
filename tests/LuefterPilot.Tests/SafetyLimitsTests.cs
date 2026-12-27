@@ -96,4 +96,21 @@ public class SafetyLimitsTests
         for (int i = 0; i < 7; i++) engine.Tick(TimeSpan.FromSeconds(1));
         Assert.False(hw.Set.ContainsKey("ctl"));
     }
+
+    [Fact]
+    public void Dropout_of_the_hot_sensor_does_not_release()
+    {
+        var (hw, engine, _) = Setup();
+        hw.Values["water"] = 52;
+        for (int i = 0; i < 7; i++) engine.Tick(TimeSpan.FromSeconds(1));
+        Assert.True(engine.EmergencyActive);
+
+        hw.Values["water"] = null;
+        for (int i = 0; i < SafetyLimits.MissingHoldSeconds; i++) engine.Tick(TimeSpan.FromSeconds(1));
+        Assert.True(engine.EmergencyActive);
+        Assert.Equal(100, hw.Set["ctl"], 3);
+
+        engine.Tick(TimeSpan.FromSeconds(1)); // Sensor bleibt weg: nicht ewig festhalten
+        Assert.False(engine.EmergencyActive);
+    }
 }

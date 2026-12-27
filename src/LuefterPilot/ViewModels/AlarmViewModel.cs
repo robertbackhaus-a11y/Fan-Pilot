@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Runtime.CompilerServices;
+using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Hardware;
 using LuefterPilot.Core.Models;
 
@@ -50,7 +51,7 @@ public sealed class AlarmViewModel : ObservableObject
         _ => "",
     };
     public bool Above { get => Rule.Above; set => Update(() => Rule.Above = value); }
-    public double Threshold { get => Rule.Threshold; set => Update(() => Rule.Threshold = value); }
-    public double DelaySeconds { get => Rule.DelaySeconds; set => Update(() => Rule.DelaySeconds = Math.Max(0, value)); }
+    public double Threshold { get => Rule.Threshold; set => Update(() => Rule.Threshold = double.IsFinite(value) ? value : Rule.Threshold); }
+    public double DelaySeconds { get => Rule.DelaySeconds; set => Update(() => Rule.DelaySeconds = ConfigStore.Limit(value, 0, ConfigStore.MaxAlarmDelaySeconds, Rule.DelaySeconds)); }
     public bool TriggerWhenMissing { get => Rule.TriggerWhenMissing; set => Update(() => Rule.TriggerWhenMissing = value); }
 }

@@ -58,7 +58,7 @@ public sealed class HistoryChart : FrameworkElement
         dc.DrawRectangle(Background, null, new Rect(0, 0, ActualWidth, ActualHeight));
         var r = new Rect(PadLeft, PadTop, Math.Max(1, ActualWidth - PadLeft - PadRight), Math.Max(1, ActualHeight - PadTop - PadBottom));
         var window = TimeSpan.FromMinutes(Math.Max(1, WindowMinutes));
-        var now = DateTime.Now;
+        var now = DateTime.UtcNow;
         var from = now - window;
 
         // Zeitachse

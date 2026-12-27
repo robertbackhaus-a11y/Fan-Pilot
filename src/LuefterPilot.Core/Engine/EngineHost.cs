@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using System.Diagnostics;
 using LuefterPilot.Core.Config;
 using LuefterPilot.Core.Hardware;
@@ -63,8 +64,9 @@ public sealed class EngineStatus : ISensorValues
 /// der Sensoren (SMART, SPD, USB) lässt die Oberfläche nicht ruckeln.
 ///
 /// Der Thread arbeitet auf einer eigenen Kopie der Konfiguration (<see cref="UpdateConfig"/>)
-/// und veröffentlicht nach jedem Durchlauf einen <see cref="EngineStatus"/>. Alle Zugriffe auf
-/// die <see cref="FanEngine"/> laufen unter einer Sperre (<see cref="Invoke"/>).
+/// und veröffentlicht nach jedem Durchlauf einen <see cref="EngineStatus"/>. Pause und Test
+/// werden nur vorgemerkt und am Anfang des nächsten Durchlaufs ausgeführt, damit die Oberfläche
+/// nie auf einen laufenden Hardwarezugriff wartet.
 /// </summary>
 public sealed class EngineHost : IDisposable
 {
@@ -80,6 +82,8 @@ public sealed class EngineHost : IDisposable
     private AppConfig? _pending;
     private volatile EngineStatus _status = EngineStatus.Empty;
     private volatile bool _stopped;
+    private volatile bool _pauseRequested;
+    private readonly ConcurrentQueue<string> _tests = new();
     private int _errorCount;
 
     public EngineHost(IHardwareBackend hw, AppConfig config)
@@ -91,7 +95,8 @@ public sealed class EngineHost : IDisposable
     /// <summary>Letzter Schnappschuss (threadsicher).</summary>
     public EngineStatus Status => _status;
 
-    public bool Paused => _engine.Paused;
+    /// <summary>Gewünschter Zustand; die Regelschleife übernimmt ihn mit dem nächsten Durchlauf.</summary>
+    public bool Paused => _pauseRequested;
 
     /// <summary>Nach jedem Durchlauf, auf dem Regel-Thread.</summary>
     public event Action<EngineStatus>? Ticked;
@@ -111,20 +116,26 @@ public sealed class EngineHost : IDisposable
     /// <summary>Übernimmt eine Kopie der Konfiguration ab dem nächsten Durchlauf.</summary>
     public void UpdateConfig(AppConfig config) => Interlocked.Exchange(ref _pending, ConfigStore.Clone(config));
 
-    /// <summary>Führt eine Aktion unter der Sperre aus (Pause, Test) und stößt sofort einen Durchlauf an.</summary>
-    public void Invoke(Action<FanEngine> action)
+    /// <summary>Pause ein/aus, stößt sofort einen Durchlauf an.</summary>
+    public void SetPaused(bool paused)
     {
-        lock (_gate)
-        {
-            if (_stopped) return;
-            action(_engine);
-        }
+        if (_stopped) return;
+        _pauseRequested = paused;
+        _wake.Set();
+    }
+
+    /// <summary>Ausgang für einige Sekunden auf 100 % drehen, stößt sofort einen Durchlauf an.</summary>
+    public void StartTest(string controlId)
+    {
+        if (_stopped) return;
+        _tests.Enqueue(controlId);
         _wake.Set();
     }
 
     private void Run()
     {
         var clock = Stopwatch.StartNew();
+        var signals = new WaitHandle[] { _stop, _wake };
         while (!_stopped)
         {
             var elapsed = clock.Elapsed;
@@ -133,7 +144,7 @@ public sealed class EngineHost : IDisposable
             catch { /* darf den Regel-Thread nie beenden; die Oberfläche meldet ausbleibende Durchläufe */ }
             // Nur dieser Thread ersetzt die Konfiguration, darum ist das Lesen hier sicher.
             var interval = Math.Clamp(_engine.Config.UpdateIntervalMs, 250, 10000);
-            WaitHandle.WaitAny(new WaitHandle[] { _stop, _wake }, interval);
+            WaitHandle.WaitAny(signals, interval);
         }
     }
 
@@ -145,6 +156,13 @@ public sealed class EngineHost : IDisposable
         {
             if (_stopped) return;
             if (Interlocked.Exchange(ref _pending, null) is { } next) _engine.Config = next;
+            var pause = _pauseRequested;
+            if (_engine.Paused != pause)
+            {
+                _engine.SetPaused(pause);
+                _errorCount = 0; // nach dem Fortsetzen wieder alle Versuche zulassen
+            }
+            while (_tests.TryDequeue(out var id)) _engine.StartTest(id);
 
             string? error = null;
             var pausedByErrors = false;
@@ -159,6 +177,7 @@ public sealed class EngineHost : IDisposable
                 error = ex.Message;
                 if (++_errorCount >= MaxConsecutiveErrors && !_engine.Paused)
                 {
+                    _pauseRequested = true;
                     try { _engine.SetPaused(true); } catch { }
                     pausedByErrors = true;
                 }
@@ -194,7 +213,7 @@ public sealed class EngineHost : IDisposable
         if (_thread is not null && _thread != Thread.CurrentThread) _thread.Join(timeout);
 
         var locked = Monitor.TryEnter(_gate, timeout);
-        try { _engine.ReleaseAll(); }
+        try { _engine.Shutdown(); }
         catch { }
         finally { if (locked) Monitor.Exit(_gate); }
     }

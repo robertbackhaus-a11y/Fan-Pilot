@@ -111,6 +111,47 @@ public class EngineHostTests
         host.Dispose();
     }
 
+    [Fact]
+    public void Pause_and_resume_apply_with_the_next_tick()
+    {
+        var (hw, cfg) = Setup();
+        using var host = new EngineHost(hw, cfg);
+        host.TickOnce(TimeSpan.FromSeconds(1));
+        host.SetPaused(true);
+        Assert.True(host.Paused);
+        host.TickOnce(TimeSpan.FromSeconds(1));
+        Assert.True(host.Status.Paused);
+        Assert.False(hw.Set.ContainsKey("ctl"));
+
+        host.SetPaused(false);
+        host.StartTest("ctl");
+        host.TickOnce(TimeSpan.FromSeconds(1));
+        Assert.Equal(100, hw.Set["ctl"], 3);
+        Assert.True(host.Status.GetFan("ctl")!.Testing);
+    }
+
+    [Fact]
+    public void Hanging_hardware_blocks_neither_pause_nor_exit()
+    {
+        var (hw, cfg) = Setup();
+        using var entered = new ManualResetEventSlim();
+        using var unblock = new ManualResetEventSlim();
+        var failing = new FailingBackend(hw) { OnUpdate = () => { entered.Set(); unblock.Wait(); } };
+        var host = new EngineHost(failing, cfg);
+        var tick = new Thread(() => host.TickOnce(TimeSpan.FromSeconds(1)));
+        tick.Start();
+        Assert.True(entered.Wait(TimeSpan.FromSeconds(5)));
+
+        var pause = new Thread(() => host.SetPaused(true)) { IsBackground = true };
+        pause.Start();
+        Assert.True(pause.Join(TimeSpan.FromSeconds(2)));
+
+        host.StopAndRelease(TimeSpan.FromMilliseconds(100));
+        unblock.Set();
+        Assert.True(tick.Join(TimeSpan.FromSeconds(5)));
+        Assert.False(hw.Set.ContainsKey("ctl")); // der verspätete Durchlauf setzt nichts mehr
+    }
+
     private sealed class FailingBackend : IHardwareBackend
     {
         private readonly FakeBackend _inner;
@@ -119,7 +160,8 @@ public class EngineHostTests
         public IReadOnlyList<SensorInfo> Sensors => _inner.Sensors;
         public IReadOnlyList<ControlInfo> Controls => _inner.Controls;
         public void Open() { }
-        public void Update() { if (Fail) throw new InvalidOperationException("Sensorbus antwortet nicht"); }
+        public Action? OnUpdate { get; set; }
+        public void Update() { OnUpdate?.Invoke(); if (Fail) throw new InvalidOperationException("Sensorbus antwortet nicht"); }
         public float? GetValue(string sensorId) => _inner.GetValue(sensorId);
         public void SetControl(string controlId, float percent) => _inner.SetControl(controlId, percent);
         public void ResetControl(string controlId) => _inner.ResetControl(controlId);

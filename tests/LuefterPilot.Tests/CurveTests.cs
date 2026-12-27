@@ -113,4 +113,35 @@ public class CurveTests
         Assert.Equal("/nvme/0/temperature/0", c.SensorId);
         Assert.Equal(new[] { "/nvme/1/temperature/0" }, c.ExtraSensorIds);
     }
+
+    [Fact]
+    public void Curves_mixing_each_other_stay_fast_and_defined()
+    {
+        var all = new Dictionary<string, CurveConfig> { ["fest"] = new() { Id = "fest", Kind = CurveKind.Fixed, FixedPercent = 42 } };
+        var ids = Enumerable.Range(0, 5).Select(i => "m" + i).ToList();
+        foreach (var id in ids)
+            all[id] = new() { Id = id, Kind = CurveKind.Mix, SourceCurveIds = ids.Append("fest").ToList() };
+
+        int calls = 0;
+        all["sensor"] = new() { Id = "sensor", SensorId = "t", Hysteresis = 0 };
+        all["m0"].SourceCurveIds.Add("sensor");
+        var result = new CurveEvaluator().Evaluate(all["m0"], _ => { calls++; return 30f; }, all);
+        Assert.Equal(42, result);
+        Assert.Equal(1, calls);
+    }
+
+    [Fact]
+    public void Linear_curve_and_unsorted_points()
+    {
+        var all = new Dictionary<string, CurveConfig>();
+        var falling = new CurveConfig { Kind = CurveKind.Linear, SensorId = "t", Hysteresis = 0, MinTemp = 60, MinPercent = 80, MaxTemp = 20, MaxPercent = 20 };
+        var e = new CurveEvaluator();
+        Assert.Equal(50, e.Evaluate(falling, _ => 40f, all)!.Value, 6);
+        Assert.Equal(20, e.Evaluate(falling, _ => 0f, all)!.Value, 6);
+        Assert.Equal(80, e.Evaluate(falling, _ => 90f, all)!.Value, 6);
+
+        var points = new List<CurvePoint> { new(70, 100), new(30, 20), new(50, 40) };
+        Assert.Equal(30, CurveEvaluator.Interpolate(points, 40), 6);
+        Assert.Equal(70, points[0].Temperature); // Eingabe bleibt unverändert
+    }
 }
