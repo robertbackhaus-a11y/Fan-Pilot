@@ -44,7 +44,7 @@ angesprochen.
   oder Wasser ≥ 50 °C für 5 s → alle gesteuerten Lüfter auf 100 %, unabhängig von
   Kurven, manuellen Werten und Konfigurationsdatei.
 - Infobereich (Tray), Autostart über eine Aufgabe in der Aufgabenplanung (ohne
-  UAC-Abfrage), Installation per `install.cmd`, Konfiguration als JSON
+  UAC-Abfrage), Installation per Setup.exe oder `install.cmd`, Konfiguration als JSON
   unter `%AppData%\LuefterPilot\config.json` (wird automatisch gespeichert).
 
 ## Screenshots
@@ -79,6 +79,13 @@ Die EXE fragt nach Administratorrechten, die für den Hardwarezugriff nötig sin
 
 ## Installieren
 
+`LuefterPilot-<Version>-Setup.exe` aus dem
+[neuesten Release](https://github.com/robertbackhaus-a11y/Fan-Pilot/releases/latest) laden und
+starten. Die Datei ist nicht signiert, Windows SmartScreen kann deshalb warnen. Der
+PawnIO-Treiber wird nicht mitinstalliert (siehe [Voraussetzungen](#voraussetzungen)).
+
+Selbst gebaut (nach `build.cmd`) geht es mit
+
 ```
 install.cmd
 ```
@@ -87,14 +94,15 @@ kopiert EXE und DLLs nach `%ProgramFiles%\LuefterPilot` (bzw. an den bisherigen 
 einen Startmenü-Eintrag an und richtet den Autostart ein. `uninstall.cmd` entfernt
 alles wieder, die Konfiguration bleibt. Details: [Installation und Autostart](docs/INSTALLATION.md).
 
-Ein fertiges Paket zum Weitergeben (EXE, DLLs, Installationsskripte, Doku) baut
+Fertige Pakete zum Weitergeben (Setup.exe und ZIP mit Installationsskripten und Doku) baut
 
 ```
 release.cmd
 ```
 
-nach `release\LuefterPilot-<Version>.zip`. Entpacken und `install.cmd` ausführen, ein .NET
-SDK braucht man dafür nicht.
+nach `release\LuefterPilot-<Version>-Setup.exe` und `release\LuefterPilot-<Version>.zip`
+(ZIP: entpacken und `install.cmd` ausführen). Dafür muss [Inno Setup 6](https://jrsoftware.org/isinfo.php)
+installiert sein. Zum Installieren der Pakete braucht man kein .NET SDK.
 
 Nur die Tests:
 
@@ -142,7 +150,8 @@ src/LuefterPilot          WPF-Oberfläche, Tray, Autostart, App-Symbol (net8.0-w
 tests/LuefterPilot.Tests  xUnit-Tests für Kurven, Regelung, Notbremse, Konfiguration und Übersicht
 docs/                     Dokumentation
 install.cmd, uninstall.cmd  Installation/Deinstallation (scripts/ enthält Hilfsfunktionen)
-build.cmd, release.cmd    Bauen mit Tests, Release-ZIP
+installer/                Inno-Setup-Skript für die Setup.exe
+build.cmd, release.cmd    Bauen mit Tests, Release-Pakete (Setup.exe und ZIP)
 ```
 
 ## Lizenz

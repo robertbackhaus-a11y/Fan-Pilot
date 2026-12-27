@@ -1,5 +1,5 @@
 @echo off
-rem Baut LuefterPilot (mit Tests) und packt release\LuefterPilot-<Version>.zip.
+rem Baut LuefterPilot (mit Tests), release\LuefterPilot-<Version>.zip und die Setup.exe (Inno Setup 6).
 cd /d "%~dp0"
 set LUEFTERPILOT_NOPAUSE=1
 call build.cmd || goto :fehler

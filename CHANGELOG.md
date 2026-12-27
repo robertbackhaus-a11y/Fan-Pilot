@@ -1,5 +1,14 @@
 # Änderungen
 
+## 1.0.0
+
+- **Setup.exe**: `LuefterPilot-<Version>-Setup.exe` installiert und aktualisiert LüfterPilot
+  ohne Entpacken und ohne Skripte. Sie beendet eine laufende Instanz sauber, bleibt bei einem
+  Update am bisherigen Ort, setzt die Ordnerrechte wie `install.cmd` und startet LüfterPilot.
+  Deinstallieren geht über die Windows-Einstellungen, die Konfiguration bleibt erhalten.
+- `release.cmd` baut zusätzlich zum ZIP die Setup.exe (braucht Inno Setup 6).
+- Regelung und Oberfläche entsprechen 0.8.1.
+
 ## 0.8.1
 
 Regelung und Hardwarezugriff:

@@ -1,6 +1,24 @@
 # Installation, Autostart und Deinstallation
 
-## Installieren und aktualisieren
+## Setup.exe
+
+`LuefterPilot-<Version>-Setup.exe` aus dem
+[neuesten Release](https://github.com/robertbackhaus-a11y/Fan-Pilot/releases/latest) starten.
+Sie ist nicht signiert, Windows SmartScreen kann deshalb warnen. Das Setup erledigt dieselben
+Schritte wie `install.cmd` (siehe unten):
+
+- Ein laufendes LüfterPilot wird sauber beendet. Klappt das nicht, bricht das Setup ab, statt
+  den Prozess hart zu beenden.
+- Ein Update bleibt im Ordner der bestehenden Autostart-Aufgabe. Bei einer Neuinstallation ist
+  der Ordner wählbar, Vorgabe ist `%ProgramFiles%\LuefterPilot`. Ein vorhandener Ordner
+  außerhalb von Program Files muss leer sein oder schon LüfterPilot enthalten, weil das Setup
+  dessen Rechte einschränkt.
+- „Mit Windows starten“ ist abwählbar.
+
+Der PawnIO-Treiber (<https://pawnio.eu>) wird nicht mitinstalliert. Die Konfiguration bleibt
+unberührt.
+
+## Installieren und aktualisieren mit install.cmd
 
 ```
 build.cmd
@@ -83,6 +101,12 @@ Für Skripte, ohne Fenster und ohne Hardwarezugriff (Exitcode 0 = erledigt):
 | `LuefterPilot.exe --minimized` | normal starten, aber nur im Infobereich |
 
 ## Deinstallieren
+
+Mit der Setup.exe installiert: Windows-Einstellungen → Apps → **LüfterPilot** →
+Deinstallieren. Das beendet LüfterPilot, entfernt Autostart, Startmenü-Eintrag und die
+installierten Dateien. Die Konfiguration bleibt erhalten.
+
+Mit `install.cmd` installiert:
 
 ```
 uninstall.cmd

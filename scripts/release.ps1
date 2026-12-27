@@ -1,9 +1,14 @@
-﻿# Packt publish\ zusammen mit Installationsskripten und Doku in release\LuefterPilot-<Version>.zip.
+﻿# Packt publish\ zusammen mit Installationsskripten und Doku in release\LuefterPilot-<Version>.zip
+# und baut release\LuefterPilot-<Version>-Setup.exe (Inno Setup 6).
 # Aufruf über release.cmd (baut vorher mit Tests).
 $ErrorActionPreference = 'Stop'
 $wurzel = Split-Path $PSScriptRoot -Parent
 $exe = Join-Path $wurzel 'publish\LuefterPilot.exe'
 if (-not (Test-Path $exe)) { throw "Keine $exe gefunden. Zuerst build.cmd ausführen." }
+
+$iscc = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "$env:ProgramFiles\Inno Setup 6\ISCC.exe",
+          "$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe") | Where-Object { Test-Path $_ } | Select-Object -First 1
+if (-not $iscc) { throw 'Inno Setup 6 fehlt (https://jrsoftware.org/isinfo.php).' }
 
 $version = (Get-Item $exe).VersionInfo.ProductVersion -replace '\+.*$', ''
 $name = "LuefterPilot-$version"
@@ -27,7 +32,12 @@ Remove-Item (Join-Path $stufe 'scripts\release.ps1') -Force
 
 Compress-Archive -Path (Join-Path $stufe '*') -DestinationPath $zip
 Remove-Item $stufe -Recurse -Force
-$hash = (Get-FileHash $zip -Algorithm SHA256).Hash
-Write-Host ""
-Write-Host "Release: $zip" -ForegroundColor Green
-Write-Host "SHA256:  $hash"
+
+& $iscc /Qp "/DAppVersion=$version" (Join-Path $wurzel 'installer\LuefterPilot.iss')
+if ($LASTEXITCODE -ne 0) { throw "Inno Setup meldet Fehler $LASTEXITCODE" }
+
+foreach ($datei in (Join-Path $ausgabe "$name-Setup.exe"), $zip) {
+    Write-Host ""
+    Write-Host "Release: $datei" -ForegroundColor Green
+    Write-Host "SHA256:  $((Get-FileHash $datei -Algorithm SHA256).Hash)"
+}

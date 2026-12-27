@@ -11,7 +11,7 @@ keine Einstellung soll die Kühlung im Ernstfall verhindern können.
 - **Installationsordner:** Die Aufgabe startet die EXE mit höchsten Rechten. Darf ein
   normales Programm die EXE oder eine DLL daneben austauschen, bekommt es so
   Administratorrechte. Unter `%ProgramFiles%` sind die Rechte schon richtig. Für jeden
-  anderen Ordner (z. B. `C:\tools\LuefterPilot`) setzt `install.cmd` Besitzer und
+  anderen Ordner (z. B. `C:\tools\LuefterPilot`) setzen Setup und `install.cmd` Besitzer und
   Vollzugriff auf Administratoren und SYSTEM, Benutzer dürfen nur lesen und ausführen.
   Prüfen: `icacls C:\tools\LuefterPilot`.
 - **Keine Dateien aus `%TEMP%`:** Die nativen WPF-DLLs liegen neben der EXE statt in ihr
